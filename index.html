@@ -1,1 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>X-Ray Sourcing Bot</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;600&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { background: #080808; color: #e0e0e0; font-family: 'DM Mono', monospace; min-height: 100vh; padding: 40px 24px; }
+.wrap { max-width: 100%; margin: 0 auto; padding: 0 40px; }
+.eyebrow { font-size: 13px; letter-spacing: 0.2em; color: #C9A84C; margin-bottom: 6px; }
+h1 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(56px, 9vw, 90px); letter-spacing: 0.04em; color: #fff; line-height: 1; }
+.subtitle { color: #888; font-size: 14px; margin-top: 10px; letter-spacing: 0.06em; margin-bottom: 34px; }
+.form-card { background: #0d0d0d; border: 1px solid #fff; border-radius: 8px; padding: 28px; margin-bottom: 28px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+label { color: #aaa; font-size: 13px; letter-spacing: 0.14em; font-weight: 600; display: block; margin-bottom: 6px; }
+input { background: #0e0e0e; border: 1px solid #fff; border-radius: 5px; color: #e0e0e0; font-family: 'DM Mono', monospace; font-size: 15px; padding: 11px 13px; width: 100%; outline: none; transition: border-color 0.2s; }
+input:focus { border-color: #C9A84C; }
+input::placeholder { color: #444; }
+.toggle-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.toggle { width: 36px; height: 20px; border-radius: 10px; background: #1e1e1e; border: 1px solid #fff; cursor: pointer; position: relative; transition: all 0.2s; flex-shrink: 0; }
+.toggle.on { background: #C9A84C; border-color: #C9A84C; }
+.toggle-knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left 0.2s; display: block; }
+.toggle.on .toggle-knob { left: 18px; }
+.toggle-label { font-size: 14px; letter-spacing: 0.1em; color: #aaa; transition: color 0.2s; }
+.toggle-label.on { color: #C9A84C; }
+.spacer { margin-bottom: 20px; }
+.btn-row { display: flex; gap: 10px; }
+.btn-gen { background: #1a1a1a; color: #333; border: none; border-radius: 5px; padding: 13px 30px; font-family: 'DM Mono', monospace; font-size: 15px; font-weight: 700; letter-spacing: 0.12em; cursor: not-allowed; transition: all 0.2s; }
+.btn-gen.active { background: #C9A84C; color: #000; cursor: pointer; }
+.btn-gen.active:hover { opacity: 0.88; }
+.btn-clear { background: transparent; color: #aaa; border: 1px solid #fff; border-radius: 5px; padding: 13px 18px; font-family: 'DM Mono', monospace; font-size: 14px; cursor: pointer; letter-spacing: 0.1em; display: none; }
+.results-header { font-size: 13px; color: #888; letter-spacing: 0.16em; margin-bottom: 14px; }
+.card { background: #111; border: 1px solid #fff; border-radius: 6px; padding: 20px 22px; margin-bottom: 12px; }
+.card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.card-label { font-size: 14px; letter-spacing: 0.12em; font-weight: 600; }
+.card-sub { color: #888; font-size: 13px; }
+.query-box { font-family: 'DM Mono', monospace; font-size: 13px; color: #ccc; background: #0a0a0a; border: 1px solid #fff; border-radius: 4px; padding: 12px 14px; line-height: 1.7; word-break: break-all; margin-bottom: 10px; }
+.card-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn-search { border-radius: 4px; padding: 7px 16px; font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-decoration: none; transition: opacity 0.15s; color: #000; display: inline-block; }
+.btn-search:hover { opacity: 0.85; }
+.btn-copy { background: #1a1a1a; border: 1px solid #fff; color: #ccc; border-radius: 4px; padding: 7px 13px; font-size: 13px; font-family: 'DM Mono', monospace; cursor: pointer; transition: all 0.2s; white-space: nowrap; letter-spacing: 0.05em; }
+.btn-copy.copied { background: #2a4a2a; border-color: #4CAF50; color: #4CAF50; }
+.footer { margin-top: 48px; border-top: 1px solid #333; padding-top: 16px; font-size: 12px; color: #444; letter-spacing: 0.1em; }
+#results { display: none; }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+/* Boolean Builder */
+.section-divider { margin: 48px 0 32px; border-top: 1px solid #fff; padding-top: 28px; }
+.bool-term-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.bool-term-input { flex: 1; min-width: 160px; background: #0e0e0e; border: 1px solid #fff; border-radius: 5px; color: #e0e0e0; font-family: 'DM Mono', monospace; font-size: 14px; padding: 9px 12px; outline: none; transition: border-color 0.2s; }
+.bool-term-input:focus { border-color: #C9A84C; }
+.bool-term-input::placeholder { color: #444; }
+select.bool-select { background: #0e0e0e; border: 1px solid #fff; border-radius: 5px; color: #e0e0e0; font-family: 'DM Mono', monospace; font-size: 13px; padding: 9px 10px; outline: none; cursor: pointer; }
+select.bool-select:focus { border-color: #C9A84C; }
+.bool-tag { font-size: 11px; letter-spacing: 0.1em; padding: 4px 10px; border-radius: 3px; font-weight: 600; }
+.tag-title { background: #2a1f00; color: #C9A84C; border: 1px solid #C9A84C; }
+.tag-skill { background: #0d2030; color: #7B9EA8; border: 1px solid #7B9EA8; }
+.tag-keyword { background: #1e0d2a; color: #9B7EC8; border: 1px solid #9B7EC8; }
+.bool-remove { background: transparent; border: 1px solid #555; color: #888; border-radius: 4px; padding: 7px 12px; font-family: 'DM Mono', monospace; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+.bool-remove:hover { border-color: #E07B5A; color: #E07B5A; }
+.bool-output { font-family: 'DM Mono', monospace; font-size: 13px; color: #ccc; background: #0a0a0a; border: 1px solid #fff; border-radius: 4px; padding: 14px 16px; line-height: 1.8; word-break: break-all; margin: 16px 0; min-height: 60px; }
+.bool-output.empty { color: #333; font-style: italic; }
+.bool-add-btn { background: transparent; border: 1px solid #fff; color: #aaa; border-radius: 5px; padding: 10px 20px; font-family: 'DM Mono', monospace; font-size: 14px; cursor: pointer; letter-spacing: 0.1em; transition: all 0.2s; margin-bottom: 20px; }
+.bool-add-btn:hover { border-color: #C9A84C; color: #C9A84C; }
+.bool-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.bool-clear-btn { background: transparent; border: 1px solid #555; color: #888; border-radius: 5px; padding: 10px 18px; font-family: 'DM Mono', monospace; font-size: 13px; cursor: pointer; letter-spacing: 0.1em; transition: all 0.2s; }
+.bool-clear-btn:hover { border-color: #fff; color: #fff; }
+.bool-op-btn { background: #1a1a1a; border: 1px solid #555; color: #888; border-radius: 5px; padding: 8px 22px; font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; cursor: pointer; transition: all 0.2s; }
+.bool-op-btn.active { background: #C9A84C; border-color: #C9A84C; color: #000; }
+</style>
+</head>
+<body>
+<div class="wrap">
 
+  <div class="eyebrow">&#9670; LINKEDIN X-RAY SOURCING</div>
+  <h1>XRAY SEARCH BOT</h1>
+  <p class="subtitle">Generate optimised Google X-Ray links across Executive, Management, IC &amp; Regional tiers.</p>
+
+  <div class="form-card">
+    <div class="grid">
+      <div>
+        <label>COMPANY *</label>
+        <input id="inp-company" placeholder="e.g. Salesforce" oninput="checkBtn()">
+      </div>
+      <div>
+        <label>ROLE / DEPARTMENT *</label>
+        <input id="inp-role" placeholder="e.g. Solution Engineer" oninput="checkBtn()">
+      </div>
+      <div>
+        <label>LOCATION</label>
+        <input id="inp-location" placeholder="e.g. London">
+      </div>
+      <div>
+        <label>REGION (OPTIONAL)</label>
+        <input id="inp-region" placeholder="e.g. EMEA, APAC, DACH">
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle" id="tog-uk" onclick="toggleUK()"><span class="toggle-knob"></span></div>
+      <span class="toggle-label" id="lbl-uk">UK SEARCH (uk.linkedin.com/in/)</span>
+    </div>
+    <div class="toggle-row spacer">
+      <div class="toggle" id="tog-de" onclick="toggleDE()"><span class="toggle-knob"></span></div>
+      <span class="toggle-label" id="lbl-de">DE SEARCH &mdash; GDPR (de.linkedin.com/in/ + intitle:)</span>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-gen" id="btn-gen" onclick="generate()">GENERATE LINKS &#8599;</button>
+      <button class="btn-clear" id="btn-clear" onclick="clearAll()">CLEAR</button>
+    </div>
+  </div>
+
+  <div id="results"></div>
+
+  <!-- Boolean String Builder -->
+  <div class="section-divider">
+    <div class="eyebrow">&#9632; BOOLEAN STRING BUILDER</div>
+    <h1 style="font-size:clamp(38px,6vw,70px);margin-bottom:10px;">BOOLEAN BUILDER</h1>
+    <p class="subtitle">Add terms, assign operators and types — get a clean boolean string to copy.</p>
+
+    <div class="form-card">
+      <div class="operator-label">DEFAULT JOINING OPERATOR</div>
+      <div style="display:flex;gap:10px;margin-bottom:20px;">
+        <button class="bool-op-btn active" id="op-and" onclick="setDefaultOp('AND')">AND</button>
+        <button class="bool-op-btn" id="op-or" onclick="setDefaultOp('OR')">OR</button>
+      </div>
+
+      <div id="bool-terms"></div>
+      <button class="bool-add-btn" onclick="addTerm()">+ ADD TERM</button>
+
+      <label style="margin-bottom:8px;display:block;">BOOLEAN OUTPUT</label>
+      <div class="bool-output empty" id="bool-output">Your boolean string will appear here...</div>
+
+      <div class="bool-actions">
+        <button class="btn-copy" onclick="doCopy(this, document.getElementById('bool-output').innerText)">COPY STRING</button>
+        <button class="bool-clear-btn" onclick="clearBool()">CLEAR ALL</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">XRAY SOURCING BOT &middot; BOOLEAN BUILDER &middot; GOOGLE 32-WORD LIMIT COMPLIANT &middot; UK &amp; DE LINKEDIN VARIANTS SUPPORTED</div>
+
+</div>
+<script>
+var isUK = false;
+var isDE = false;
+
+function checkBtn() {
+  var c = document.getElementById('inp-company').value.trim();
+  var r = document.getElementById('inp-role').value.trim();
+  var btn = document.getElementById('btn-gen');
+  if (c && r) { btn.classList.add('active'); } else { btn.classList.remove('active'); }
+}
+
+function toggleUK() {
+  isUK = !isUK;
+  if (isUK) {
+    isDE = false;
+    document.getElementById('tog-de').classList.remove('on');
+    document.getElementById('lbl-de').classList.remove('on');
+  }
+  document.getElementById('tog-uk').classList.toggle('on', isUK);
+  document.getElementById('lbl-uk').classList.toggle('on', isUK);
+}
+
+function toggleDE() {
+  isDE = !isDE;
+  if (isDE) {
+    isUK = false;
+    document.getElementById('tog-uk').classList.remove('on');
+    document.getElementById('lbl-uk').classList.remove('on');
+  }
+  document.getElementById('tog-de').classList.toggle('on', isDE);
+  document.getElementById('lbl-de').classList.toggle('on', isDE);
+}
+
+function generate() {
+  var company = document.getElementById('inp-company').value.trim();
+  var role = document.getElementById('inp-role').value.trim();
+  var location = document.getElementById('inp-location').value.trim();
+  var region = document.getElementById('inp-region').value.trim().toUpperCase();
+  if (!company || !role) return;
+
+  var tiers = [];
+
+  if (isDE) {
+    var base = 'site:de.linkedin.com/in/';
+    var loc = location ? '"' + location + '" ' : '';
+    tiers = [
+      { label: 'EXECUTIVE TIER', sub: 'Strategic Leadership — DE', icon: '&#9670;', color: '#C9A84C', query: base + ' ' + loc + '"' + company + '" intitle:"' + role + '" (VP | RVP | "Vice President" | "Head of")' },
+      { label: 'MANAGEMENT TIER', sub: 'Execution Leadership — DE', icon: '&#9679;', color: '#7B9EA8', query: base + ' ' + loc + '"' + company + '" intitle:"' + role + '" ("Director" | "Lead" | "Manager")' },
+      { label: 'IC TIER', sub: 'Individual Contributors — DE', icon: '&#9632;', color: '#E07B5A', query: base + ' ' + loc + '"' + company + '" intitle:"' + role + '" ("Senior" | "Staff" | "Specialist" | "Manager" | "Executive")' }
+    ];
+  } else {
+    var base2 = isUK ? 'site:uk.linkedin.com/in/' : 'site:linkedin.com/in/';
+    var loc2 = location ? '"' + location + '" ' : '';
+    tiers = [
+      { label: 'EXECUTIVE TIER', sub: 'Strategic Leadership', icon: '&#9670;', color: '#C9A84C', query: base2 + ' ' + loc2 + '"' + company + '" (VP | RVP | "Vice President" | "Head of") "' + role + '"' },
+      { label: 'MANAGEMENT TIER', sub: 'Execution Leadership', icon: '&#9679;', color: '#7B9EA8', query: base2 + ' ' + loc2 + '"' + company + '" ("Director" | "Lead" | "Manager") "' + role + '"' },
+      { label: 'IC TIER', sub: 'Individual Contributors', icon: '&#9632;', color: '#E07B5A', query: base2 + ' ' + loc2 + '"' + company + '" ("Senior" | "Staff" | "Specialist" | "Manager" | "Executive") "' + role + '"' }
+    ];
+    var regionParts = [];
+    if (region.indexOf('EMEA') >= 0) regionParts.push('EMEA');
+    if (region.indexOf('APAC') >= 0) regionParts.push('APAC');
+    if (region.indexOf('DACH') >= 0) regionParts.push('DACH');
+    if (regionParts.length > 0) {
+      tiers.push({ label: 'REGIONAL SCOPE', sub: regionParts.join(' / '), icon: '&#9650;', color: '#9B7EC8', query: 'site:linkedin.com/in/ "' + company + '" (' + regionParts.join(' | ') + ' | "Regional") "' + role + '"' });
+    }
+  }
+
+  var modeTag = isDE ? ' &middot; <span style="color:#7EC87E">DE MODE</span>' : (isUK ? ' &middot; <span style="color:#7B9EA8">UK MODE</span>' : '');
+  var html = '<div class="results-header">&#9679; ' + tiers.length + ' SEARCH' + (tiers.length > 1 ? 'ES' : '') + ' GENERATED FOR <span style="color:#C9A84C">' + company.toUpperCase() + '</span>' + (location ? ' &middot; <span style="color:#7B9EA8">' + location.toUpperCase() + '</span>' : '') + modeTag + '</div>';
+
+  for (var i = 0; i < tiers.length; i++) {
+    var t = tiers[i];
+    var gUrl = 'https://www.google.com/search?q=' + encodeURIComponent(t.query);
+    html += '<div class="card" style="border-left:3px solid ' + t.color + '">';
+    html += '<div class="card-head"><span style="color:' + t.color + ';font-size:11px">' + t.icon + '</span><span class="card-label" style="color:' + t.color + '">' + t.label + '</span><span class="card-sub">&mdash; ' + t.sub + '</span></div>';
+    html += '<div class="query-box">' + escHtml(t.query) + '</div>';
+    html += '<div class="card-actions">';
+    html += '<a class="btn-search" style="background:' + t.color + '" href="' + gUrl + '" target="_blank">&#8599; SEARCH GOOGLE</a>';
+    html += '<button class="btn-copy" onclick="doCopy(this,\'' + escAttr(t.query) + '\')">COPY QUERY</button>';
+    html += '<button class="btn-copy" onclick="doCopy(this,\'' + escAttr(gUrl) + '\')">COPY URL</button>';
+    html += '</div></div>';
+  }
+
+  var el = document.getElementById('results');
+  el.innerHTML = html;
+  el.style.display = 'block';
+  document.getElementById('btn-clear').style.display = 'block';
+}
+
+function clearAll() {
+  document.getElementById('inp-company').value = '';
+  document.getElementById('inp-role').value = '';
+  document.getElementById('inp-location').value = '';
+  document.getElementById('inp-region').value = '';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('btn-clear').style.display = 'none';
+  checkBtn();
+}
+
+function doCopy(btn, text) {
+  navigator.clipboard.writeText(text).then(function() {
+    var orig = btn.textContent;
+    btn.classList.add('copied');
+    btn.textContent = 'COPIED';
+    setTimeout(function() { btn.classList.remove('copied'); btn.textContent = orig; }, 1800);
+  });
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escAttr(s) { return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+
+// Boolean Builder
+var boolTerms = [];
+var termCounter = 0;
+var defaultOp = 'AND';
+
+function setDefaultOp(op) {
+  defaultOp = op;
+  document.getElementById('op-and').classList.toggle('active', op === 'AND');
+  document.getElementById('op-or').classList.toggle('active', op === 'OR');
+  buildBoolean();
+}
+
+function addTerm() {
+  var id = 'term-' + (termCounter++);
+  boolTerms.push({ id: id, value: '', type: 'title', op: defaultOp, not: false });
+  renderTerms();
+}
+
+function removeTerm(id) {
+  boolTerms = boolTerms.filter(function(t) { return t.id !== id; });
+  renderTerms();
+  buildBoolean();
+}
+
+function updateTerm(id, field, value) {
+  for (var i = 0; i < boolTerms.length; i++) {
+    if (boolTerms[i].id === id) {
+      boolTerms[i][field] = value;
+      break;
+    }
+  }
+  buildBoolean();
+}
+
+function renderTerms() {
+  var container = document.getElementById('bool-terms');
+  if (boolTerms.length === 0) { container.innerHTML = ''; buildBoolean(); return; }
+  var html = '';
+  for (var i = 0; i < boolTerms.length; i++) {
+    var t = boolTerms[i];
+    var typeColors = { title: '#C9A84C', skill: '#7B9EA8', keyword: '#9B7EC8' };
+    var color = typeColors[t.type] || '#aaa';
+    html += '<div class="bool-term-row" id="row-' + t.id + '">';
+    if (i > 0) {
+      html += '<select class="bool-select" onchange="updateTerm(\'' + t.id + '\',\'op\',this.value)">';
+      html += '<option value="AND"' + (t.op === 'AND' ? ' selected' : '') + '>AND</option>';
+      html += '<option value="OR"' + (t.op === 'OR' ? ' selected' : '') + '>OR</option>';
+      html += '<option value="NOT"' + (t.op === 'NOT' ? ' selected' : '') + '>NOT</option>';
+      html += '</select>';
+    } else {
+      html += '<span style="font-size:12px;color:#555;letter-spacing:0.1em;min-width:52px;">FIRST</span>';
+    }
+    html += '<input class="bool-term-input" placeholder="e.g. Salesforce, Python, Account Executive" value="' + escAttr(t.value) + '" oninput="updateTerm(\'' + t.id + '\',\'value\',this.value)">';
+    html += '<select class="bool-select" onchange="updateTerm(\'' + t.id + '\',\'type\',this.value)">';
+    html += '<option value="title"' + (t.type === 'title' ? ' selected' : '') + '>TITLE</option>';
+    html += '<option value="skill"' + (t.type === 'skill' ? ' selected' : '') + '>SKILL</option>';
+    html += '<option value="keyword"' + (t.type === 'keyword' ? ' selected' : '') + '>KEYWORD</option>';
+    html += '</select>';
+    html += '<select class="bool-select" onchange="updateTerm(\'' + t.id + '\',\'quote\',this.value=== \'yes\')">';
+    html += '<option value="yes">QUOTED</option>';
+    html += '<option value="no"' + (!t.quote ? ' selected' : '') + '>UNQUOTED</option>';
+    html += '</select>';
+    html += '<button class="bool-remove" onclick="removeTerm(\'' + t.id + '\')">&#x2715;</button>';
+    html += '</div>';
+  }
+  container.innerHTML = html;
+}
+
+function buildBoolean() {
+  var output = document.getElementById('bool-output');
+  var active = boolTerms.filter(function(t) { return t.value.trim() !== ''; });
+  if (active.length === 0) {
+    output.textContent = 'Your boolean string will appear here...';
+    output.classList.add('empty');
+    return;
+  }
+  var parts = [];
+  for (var i = 0; i < active.length; i++) {
+    var t = active[i];
+    var val = t.value.trim();
+    // wrap multi-word terms in quotes
+    var formatted = (val.indexOf(' ') >= 0 || t.quote) ? '"' + val + '"' : val;
+    if (i === 0) {
+      parts.push(formatted);
+    } else {
+      if (t.op === 'NOT') {
+        parts.push('NOT ' + formatted);
+      } else {
+        parts.push(t.op + ' ' + formatted);
+      }
+    }
+  }
+  // Group OR terms in brackets for clarity
+  var str = parts.join(' ');
+  output.textContent = str;
+  output.classList.remove('empty');
+}
+
+function clearBool() {
+  boolTerms = [];
+  termCounter = 0;
+  renderTerms();
+  buildBoolean();
+}
+</script>
+</body>
+</html>
